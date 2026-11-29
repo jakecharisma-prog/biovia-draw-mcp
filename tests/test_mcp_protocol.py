@@ -89,6 +89,46 @@ class TestMcpProtocol(unittest.TestCase):
         self.assertTrue(resp["result"]["isError"])
         self.assertIn("Wikipedia", resp["result"]["content"][0]["text"])
 
+    def test_codex_openai_strict_schema_and_discovery_methods(self):
+        """Verify OpenAI Codex CLI / Responses API JSON Schema rules (no oneOf/anyOf/$ref, explicit types)."""
+        forbidden = {"oneOf", "anyOf", "allOf", "$ref", "not"}
+
+        def check_schema(node, path):
+            self.assertIsInstance(node, dict, f"Schema node at {path} must be dict")
+            for bad in forbidden:
+                self.assertNotIn(bad, node, f"Forbidden keyword {bad!r} at {path} breaks OpenAI/Codex")
+            self.assertIn("type", node, f"Missing 'type' at {path}")
+            if node["type"] == "array":
+                self.assertIn("items", node, f"Array missing 'items' at {path}")
+                check_schema(node["items"], f"{path}.items")
+            elif node["type"] == "object":
+                for k, v in (node.get("properties") or {}).items():
+                    check_schema(v, f"{path}.{k}")
+
+        for tool in server.TOOLS:
+            check_schema(tool["inputSchema"], tool["name"])
+
+        # Discovery methods used by Codex / VS Code / MCP inspectors
+        self.assertEqual(server.handle_rpc_message({"jsonrpc": "2.0", "id": 10, "method": "resources/list"})["result"], {"resources": []})
+        self.assertEqual(server.handle_rpc_message({"jsonrpc": "2.0", "id": 11, "method": "resources/templates/list"})["result"], {"resourceTemplates": []})
+        self.assertEqual(server.handle_rpc_message({"jsonrpc": "2.0", "id": 12, "method": "prompts/list"})["result"], {"prompts": []})
+        self.assertEqual(server.handle_rpc_message({"jsonrpc": "2.0", "id": 13, "method": "logging/setLevel", "params": {"level": "info"}})["result"], {})
+
+    def test_stdio_lf_only_framing(self):
+        """Ensure server.py outputs pure LF-delimited JSON without CRLF corruption on Windows."""
+        import subprocess
+        repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        proc = subprocess.run(
+            [sys.executable, "-u", os.path.join(repo_root, "server.py")],
+            input=b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n',
+            capture_output=True,
+            timeout=10,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertNotIn(b"\r\n", proc.stdout, "stdout must use pure LF framing for strict stdio MCP clients")
+        resp = json.loads(proc.stdout.decode("utf-8").strip())
+        self.assertEqual(resp["result"]["protocolVersion"], "2025-03-26")
+
 
 if __name__ == "__main__":
     unittest.main()

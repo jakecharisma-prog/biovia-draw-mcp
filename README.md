@@ -9,7 +9,7 @@
 
 [Русская версия документации (README.ru.md)](./README.ru.md)
 
-A **Model Context Protocol (MCP)** server that gives AI assistants (Antigravity, Claude Desktop, Cursor, VS Code, etc.) native control over **BIOVIA Draw** (`.skc`, `.mol`, `.rxn`, `.sdf`, `.cdx`, HELM, InChI, offline IUPAC, Journal Settings presets, clipboard) and **Microsoft Office** (genuine double-clickable **BIOVIA Draw OLE objects** inside Word `.docx` and PowerPoint `.pptx` documents — not static images!).
+A **Model Context Protocol (MCP)** server that gives AI assistants (**Antigravity**, **OpenAI Codex CLI**, **Claude Desktop**, **Cursor**, **VS Code**, etc.) native control over **BIOVIA Draw** (`.skc`, `.mol`, `.rxn`, `.sdf`, `.cdx`, HELM, InChI, offline IUPAC, Journal Settings presets, clipboard) and **Microsoft Office** (genuine double-clickable **BIOVIA Draw OLE objects** inside Word `.docx` and PowerPoint `.pptx` documents — not static images!).
 
 ---
 
@@ -54,6 +54,25 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 ### Client Configuration
 
+#### OpenAI Codex CLI (`%USERPROFILE%\.codex\config.toml`)
+You can register automatically with `install.ps1 -ConfigureCodex`, via CLI:
+```powershell
+codex mcp add biovia-draw -- "C:/path/to/python.exe" -u "C:/path/to/biovia-draw-mcp/server.py"
+```
+or manually in `%USERPROFILE%\.codex\config.toml` (see [examples/codex_config.toml](./examples/codex_config.toml)):
+```toml
+[mcp_servers.biovia-draw]
+command = "C:/path/to/python.exe"
+args = [
+  "-u",
+  "C:/path/to/biovia-draw-mcp/server.py"
+]
+startup_timeout_sec = 30
+tool_timeout_sec = 180
+```
+Then start `codex` and run `/mcp` to verify all 17 `biovia_*` tools are connected.
+
+#### Antigravity / Claude Desktop / Cursor (JSON)
 Add the server to your MCP client config (see `examples/`):
 
 ```json
@@ -62,6 +81,7 @@ Add the server to your MCP client config (see `examples/`):
     "biovia-draw": {
       "command": "python",
       "args": [
+        "-u",
         "C:/path/to/biovia-draw-mcp/server.py"
       ]
     }

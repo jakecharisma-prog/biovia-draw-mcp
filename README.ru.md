@@ -4,7 +4,7 @@
 
 [English documentation (README.md)](./README.md)
 
-**MCP-сервер (Model Context Protocol)**, позволяющий ИИ-ассистентам (Antigravity, Claude Desktop, Cursor, VS Code) полноценно работать с **BIOVIA Draw** и вставлять **настоящие редактируемые OLE-объекты BIOVIA Draw** (не картинки!) в документы **Microsoft Word (`.docx`)** и **PowerPoint (`.pptx`)**.
+**MCP-сервер (Model Context Protocol)**, позволяющий ИИ-ассистентам (**Antigravity**, **OpenAI Codex CLI**, **Claude Desktop**, **Cursor**, **VS Code**) полноценно работать с **BIOVIA Draw** и вставлять **настоящие редактируемые OLE-объекты BIOVIA Draw** (не картинки!) в документы **Microsoft Word (`.docx`)** и **PowerPoint (`.pptx`)**.
 
 ---
 
@@ -33,7 +33,22 @@ cd biovia-draw-mcp
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Скрипт `install.ps1` автоматически найдёт установленный у вас BIOVIA Draw в GAC/реестре, скомпилирует `bin\BioviaEngine.exe`, проверит работоспособность и выведет готовый JSON-фрагмент для подключения к Antigravity / Claude Desktop / Cursor.
+Скрипт `install.ps1` автоматически найдёт установленный у вас BIOVIA Draw в GAC/реестре, скомпилирует `bin\BioviaEngine.exe`, проверит работоспособность и выведет готовые конфиги для **OpenAI Codex CLI**, **Antigravity**, **Claude Desktop** и **Cursor**.
+
+### Подключение к OpenAI Codex CLI
+Автоматически добавить сервер в `%USERPROFILE%\.codex\config.toml`:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -ConfigureCodex
+```
+Либо вручную в `%USERPROFILE%\.codex\config.toml` (см. [examples/codex_config.toml](./examples/codex_config.toml)):
+```toml
+[mcp_servers.biovia-draw]
+command = "C:/path/to/python.exe"
+args = ["-u", "C:/path/to/biovia-draw-mcp/server.py"]
+startup_timeout_sec = 30
+tool_timeout_sec = 180
+```
+Проверка внутри Codex: команда `/mcp`.
 
 Внешних Python-пакетов устанавливать не нужно — сервер работает на стандартной библиотеке Python 3.9+.
 

@@ -820,7 +820,11 @@ TOOLS = [
                             "inchi": {"type": "string"},
                             "molfile": {"type": "string"},
                             "file_path": {"type": "string"},
-                            "properties": {"type": "object"},
+                            "properties": {
+                                "type": "object",
+                                "description": "Key-value SDF data tags to write with this structure.",
+                                "additionalProperties": {"type": "string"},
+                            },
                         },
                     },
                 },
@@ -932,7 +936,20 @@ TOOLS = [
                             "helm": {"type": "string"},
                             "molfile": {"type": "string"},
                             "file_path": {"type": "string"},
-                            "properties": {"oneOf": [{"type": "object"}, {"type": "string"}]},
+                            "properties": {
+                                "type": "object",
+                                "description": "Physical/chemical properties (e.g. iupac_name, molar_mass, melting_point, density, boiling_point, solubility, appearance).",
+                                "properties": {
+                                    "iupac_name": {"type": "string"},
+                                    "molar_mass": {"type": "string"},
+                                    "melting_point": {"type": "string"},
+                                    "density": {"type": "string"},
+                                    "boiling_point": {"type": "string"},
+                                    "solubility": {"type": "string"},
+                                    "appearance": {"type": "string"},
+                                },
+                                "additionalProperties": {"type": "string"},
+                            },
                             "application": {"type": "string"},
                             "source_url": {"type": "string"},
                             "source_label": {"type": "string"},
@@ -964,7 +981,11 @@ TOOLS = [
                         "properties": {
                             "title": {"type": "string"},
                             "subtitle": {"type": "string"},
-                            "bullets": {"oneOf": [{"type": "array", "items": {"type": "string"}}, {"type": "string"}]},
+                            "bullets": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Bullet points shown alongside the structure on the slide.",
+                            },
                             "smiles": {"type": "string"},
                             "iupac_name": {"type": "string"},
                             "inchi": {"type": "string"},
@@ -1045,6 +1066,18 @@ def handle_rpc_message(req: dict):
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
 
+    if method == "resources/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": []}}
+
+    if method == "resources/templates/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"resourceTemplates": []}}
+
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": []}}
+
+    if method == "logging/setLevel":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+
     if method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments") or {}
@@ -1088,9 +1121,10 @@ def handle_rpc_message(req: dict):
 
 def main() -> None:
     if sys.platform == "win32":
+        # Pure UTF-8 + LF-only stdout framing for strict stdio MCP clients (e.g. Codex rmcp)
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace", newline="\n")
 
     log(f"Starting biovia-draw MCP server v{__version__} (stdio, {len(TOOLS)} tools)...")
     for raw_line in sys.stdin:

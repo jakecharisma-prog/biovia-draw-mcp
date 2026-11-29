@@ -1,0 +1,11 @@
+# Add to %USERPROFILE%\.codex\config.toml (global) or .codex\config.toml (project)
+# Tip: On Windows, use the full path to python.exe if "python" is not in Codex's PATH.
+
+[mcp_servers.biovia-draw]
+command = "python"
+args = [
+  "-u",
+  "C:/path/to/biovia-draw-mcp/server.py"
+]
+startup_timeout_sec = 30
+tool_timeout_sec = 180
