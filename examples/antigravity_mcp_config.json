@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "biovia-draw": {
+      "command": "python",
+      "args": [
+        "C:/path/to/biovia-draw-mcp/server.py"
+      ]
+    }
+  }
+}

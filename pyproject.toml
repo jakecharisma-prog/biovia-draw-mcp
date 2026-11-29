@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biovia-draw-mcp"
+version = "2.0.0"
+description = "Unofficial Model Context Protocol (MCP) server for BIOVIA Draw and Microsoft Office (Word/PowerPoint) native OLE chemistry objects."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "detecT" }]
+requires-python = ">=3.9"
+keywords = ["mcp", "biovia", "biovia-draw", "chemistry", "cheminformatics", "ole", "docx", "pptx", "smiles", "helm"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C#",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/jakecharisma-prog/biovia-draw-mcp"
+Repository = "https://github.com/jakecharisma-prog/biovia-draw-mcp"
+Issues = "https://github.com/jakecharisma-prog/biovia-draw-mcp/issues"
+
+[project.scripts]
+biovia-draw-mcp = "biovia_draw_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+    "integration: requires Windows with locally installed BIOVIA Draw and Microsoft Office",
+]
