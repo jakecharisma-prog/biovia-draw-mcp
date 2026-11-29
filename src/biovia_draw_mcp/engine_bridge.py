@@ -1,4 +1,8 @@
-"""Bridge to the native .NET 4.x x64 BioviaEngine.exe helper."""
+"""
+Cross-platform chemistry/Office engine dispatcher.
+- On Windows with BIOVIA Draw installed: uses native .NET 4.x x64 BioviaEngine.exe (full OLE + .skc/.cdx/presets).
+- On Linux/macOS (or when BIOVIA_BACKEND=rdkit, or BIOVIA Draw is absent): transparently uses RDKit + LibreOffice.
+"""
 
 import json
 import os
@@ -6,7 +10,8 @@ import subprocess
 import sys
 import tempfile
 
-# Repo root is two levels up from src/biovia_draw_mcp/
+from .rdkit_backend import run_rdkit_command
+
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ENGINE_EXE = os.path.join(REPO_ROOT, "bin", "BioviaEngine.exe")
 BUILD_PS1 = os.path.join(REPO_ROOT, "build.ps1")
@@ -15,6 +20,23 @@ BUILD_PS1 = os.path.join(REPO_ROOT, "build.ps1")
 def log(msg: str) -> None:
     sys.stderr.write(f"[biovia-draw-mcp] {msg}\n")
     sys.stderr.flush()
+
+
+def get_active_backend() -> str:
+    """Resolve active backend: 'biovia' (Windows native) or 'rdkit' (Linux/macOS/fallback)."""
+    forced = (os.environ.get("BIOVIA_BACKEND") or "").strip().lower()
+    if forced in ("biovia", "rdkit"):
+        return forced
+    if sys.platform != "win32":
+        return "rdkit"
+    exe = os.environ.get("BIOVIA_ENGINE_EXE") or ENGINE_EXE
+    if os.path.isfile(exe):
+        return "biovia"
+    # Check if BIOVIA Draw GAC assemblies exist on Windows before choosing native vs rdkit fallback
+    gac_foundation = r"C:\Windows\Microsoft.NET\assembly\GAC_64\MDL.Draw.Foundation"
+    if os.path.isdir(gac_foundation):
+        return "biovia"
+    return "rdkit"
 
 
 def ensure_engine_built() -> str:
@@ -44,12 +66,15 @@ def ensure_engine_built() -> str:
 
     raise RuntimeError(
         f"BioviaEngine.exe not found at {exe}. On Windows, run '.\\build.ps1' to compile it "
-        "against your locally installed BIOVIA Draw assemblies."
+        "against your locally installed BIOVIA Draw assemblies, or set BIOVIA_BACKEND=rdkit."
     )
 
 
 def run_engine(command: str, payload: dict = None, timeout: int = 120) -> dict:
-    """Execute a BioviaEngine.exe subcommand and return parsed JSON response."""
+    """Execute an engine subcommand via native BIOVIA Draw (Windows) or RDKit (Linux/macOS)."""
+    if get_active_backend() == "rdkit":
+        return run_rdkit_command(command, payload)
+
     exe = ensure_engine_built()
     req_file = None
     try:
@@ -89,6 +114,7 @@ def run_engine(command: str, payload: dict = None, timeout: int = 120) -> dict:
             )
         if not parsed.get("ok", False):
             raise RuntimeError(parsed.get("error") or f"BioviaEngine '{command}' failed: {parsed}")
+        parsed.setdefault("backend", "biovia")
         return parsed
     finally:
         if req_file and os.path.exists(req_file):

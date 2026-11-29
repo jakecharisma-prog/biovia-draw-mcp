@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "biovia-draw-mcp"
-version = "2.0.0"
-description = "Unofficial Model Context Protocol (MCP) server for BIOVIA Draw and Microsoft Office (Word/PowerPoint) native OLE chemistry objects."
+version = "2.1.0"
+description = "Unofficial cross-platform MCP server for BIOVIA Draw (Windows native OLE) and RDKit/LibreOffice (Linux & macOS)."
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "detecT" }]
@@ -16,6 +16,8 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
     "Programming Language :: C#",
     "Topic :: Scientific/Engineering :: Chemistry",
@@ -23,6 +25,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+rdkit = ["rdkit>=2023.9"]
 dev = ["pytest>=7.0"]
 
 [project.urls]

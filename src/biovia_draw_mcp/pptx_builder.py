@@ -99,6 +99,27 @@ def _ole_graphic_frame_xml(shape_id: int, pic_id: int, x: int, y: int, cx: int, 
     )
 
 
+def _plain_pic_xml(pic_id: int, x: int, y: int, cx: int, cy: int, img_rid: str) -> str:
+    """Fallback high-DPI picture shape for Linux/macOS (RDKit backend without Windows OLE)."""
+    return (
+        "<p:pic>"
+        "<p:nvPicPr>"
+        f'<p:cNvPr id="{pic_id}" name="Chemical Structure {pic_id}"/>'
+        "<p:cNvPicPr/>"
+        "<p:nvPr/>"
+        "</p:nvPicPr>"
+        "<p:blipFill>"
+        f'<a:blip r:embed="{img_rid}"/>'
+        "<a:stretch><a:fillRect/></a:stretch>"
+        "</p:blipFill>"
+        "<p:spPr>"
+        f'<a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        "</p:spPr>"
+        "</p:pic>"
+    )
+
+
 def build_pptx_with_ole(output_pptx_path: str, slides_spec: list, ole_assets: list) -> dict:
     """
     Build a 16:9 PowerPoint (.pptx) presentation where each slide embeds a genuine
@@ -140,20 +161,31 @@ def build_pptx_with_ole(output_pptx_path: str, slides_spec: list, ole_assets: li
         )
 
         img_name = f"image{idx}.png"
-        ole_name = f"oleObject{idx}.bin"
         with open(asset["png_path"], "rb") as f:
             media_files[f"ppt/media/{img_name}"] = f.read()
-        with open(asset["ole_bin_path"], "rb") as f:
-            ole_files[f"ppt/embeddings/{ole_name}"] = f.read()
 
-        slide_rels_xmls[f"ppt/slides/_rels/slide{idx}.xml.rels"] = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            f'<Relationships xmlns="{PKG_REL_NS}">'
-            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
-            f'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/{ole_name}"/>'
-            f'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{img_name}"/>'
-            "</Relationships>"
-        )
+        ole_bin = asset.get("ole_bin_path")
+        has_ole = bool(ole_bin and os.path.isfile(ole_bin))
+        if has_ole:
+            ole_name = f"oleObject{idx}.bin"
+            with open(ole_bin, "rb") as f:
+                ole_files[f"ppt/embeddings/{ole_name}"] = f.read()
+            slide_rels_xmls[f"ppt/slides/_rels/slide{idx}.xml.rels"] = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                f'<Relationships xmlns="{PKG_REL_NS}">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
+                f'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/{ole_name}"/>'
+                f'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{img_name}"/>'
+                "</Relationships>"
+            )
+        else:
+            slide_rels_xmls[f"ppt/slides/_rels/slide{idx}.xml.rels"] = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                f'<Relationships xmlns="{PKG_REL_NS}">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
+                f'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{img_name}"/>'
+                "</Relationships>"
+            )
 
         title = spec.get("title") or f"Structure {idx}"
         subtitle = spec.get("subtitle") or ""
@@ -179,12 +211,15 @@ def build_pptx_with_ole(output_pptx_path: str, slides_spec: list, ole_assets: li
             shapes.append(
                 _text_box_xml(3, "Subtitle", 550000, 940000, 11092000, 420000, [subtitle], font_size_pt=16, bold=False, color="475569")
             )
-        shapes.append(
-            _ole_graphic_frame_xml(
-                4, 5, off_x, off_y, cx, cy, "rId2", "rId3",
-                asset.get("prog_id", "MDLDrawOLE.MDLDrawObject.1"),
+        if has_ole:
+            shapes.append(
+                _ole_graphic_frame_xml(
+                    4, 5, off_x, off_y, cx, cy, "rId2", "rId3",
+                    asset.get("prog_id", "MDLDrawOLE.MDLDrawObject.1"),
+                )
             )
-        )
+        else:
+            shapes.append(_plain_pic_xml(4, off_x, off_y, cx, cy, "rId3"))
         if has_notes:
             bullet_lines = [f"• {b}" for b in bullets]
             shapes.append(
@@ -353,4 +388,5 @@ def build_pptx_with_ole(output_pptx_path: str, slides_spec: list, ole_assets: li
         "pptx_bytes": os.path.getsize(out_abs),
         "slides_count": len(slides_spec),
         "embedded_ole_objects": len(ole_files),
+        "embedding_mode": "ole" if ole_files else "image",
     }

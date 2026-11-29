@@ -25,12 +25,29 @@
 
 ---
 
-## Быстрая установка (Windows)
+## Поддержка ОС (Windows / Linux / macOS)
 
+Сервер автоматически выбирает оптимальный бэкенд под вашу ОС (можно переопределить через `BIOVIA_BACKEND=biovia|rdkit`):
+- **Windows + BIOVIA Draw (`biovia`):** полный нативный режим — `.skc`, `.cdx`, 9 пресетов `Journal Settings`, буфер обмена BIOVIA и **настоящие редактируемые OLE-объекты BIOVIA Draw** (`MDLDrawOLE.MDLDrawObject.1`) в Word и PowerPoint + экспорт PDF через Office COM.
+- **Linux и macOS (`rdkit` + LibreOffice):** сам BIOVIA Draw и Windows OLE существуют только под Windows, поэтому на Linux/macOS автоматически включается кроссплатформенный бэкенд на базе **RDKit** — работают генерация структур (`.mol` V2000/V3000, 300-DPI `.png`, InChI/InChIKey), реакции, пептиды (HELM/FASTA), валидация, SDF-библиотеки, PubChem/ChEMBL, генерация `.docx`/`.pptx` (с чёткими 300-DPI формулами) и экспорт PDF через LibreOffice (`soffice`).
+
+---
+
+## Быстрая установка
+
+### Windows
 ```powershell
 git clone https://github.com/jakecharisma-prog/biovia-draw-mcp.git
 cd biovia-draw-mcp
 powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+### Linux и macOS
+```bash
+git clone https://github.com/jakecharisma-prog/biovia-draw-mcp.git
+cd biovia-draw-mcp
+chmod +x install.sh
+./install.sh --configure-codex
 ```
 
 Скрипт `install.ps1` автоматически найдёт установленный у вас BIOVIA Draw в GAC/реестре, скомпилирует `bin\BioviaEngine.exe`, проверит работоспособность и выведет готовые конфиги для **OpenAI Codex CLI**, **Antigravity**, **Claude Desktop** и **Cursor**.

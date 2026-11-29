@@ -136,7 +136,7 @@ def tool_biovia_open_structure(args: dict) -> dict:
     if not file_path:
         if any(args.get(k) for k in ("smiles", "iupac_name", "inchi", "helm", "molfile")):
             created = tool_biovia_create_structure(args)
-            file_path = created["skc_path"]
+            file_path = created.get("skc_path") or created.get("mol_path") or created.get("png_path") or ""
         else:
             raise ValueError("Provide 'file_path' (.skc/.mol/.rxn) or a structure input (smiles/iupac_name/inchi/helm).")
     return run_engine("open_in_biovia", {"file_path": os.path.abspath(file_path)})

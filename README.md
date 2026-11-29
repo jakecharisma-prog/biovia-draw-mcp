@@ -3,7 +3,7 @@
 [![CI](https://github.com/jakecharisma-prog/biovia-draw-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jakecharisma-prog/biovia-draw-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#requirements)
+[![Platform: Windows | Linux | macOS](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg)](#platform-support-matrix)
 
 > **Disclaimer:** This is an **unofficial, independent community project** licensed under the MIT License. It is **not affiliated with, endorsed by, or sponsored by Dassault Systèmes or BIOVIA**. No proprietary BIOVIA binaries or libraries are distributed in this repository — the helper engine compiles locally against your own legally installed copy of BIOVIA Draw on Windows.
 
@@ -29,22 +29,54 @@ A **Model Context Protocol (MCP)** server that gives AI assistants (**Antigravit
 
 ---
 
+## Platform Support Matrix
+
+Because **BIOVIA Draw** and **Windows COM/OLE** are Windows-only technologies, `biovia-draw-mcp` automatically selects the best backend for your OS (override anytime with `BIOVIA_BACKEND=biovia|rdkit`):
+
+| Capability | Windows + BIOVIA Draw (`biovia` backend) | Linux / macOS (`rdkit` backend) |
+| :--- | :---: | :---: |
+| Structures (`.mol` V2000/V3000, 300-DPI `.png`, formula, MW, InChI/InChIKey) | ✅ Native BIOVIA Draw | ✅ RDKit |
+| Native BIOVIA `.skc` & ChemDraw `.cdx` read/write | ✅ | ❌ (Windows only) |
+| Chemical reactions (`.rxn`, reaction SMILES) | ✅ `CleanUpReaction()` | ✅ RDKit `rdChemReactions` |
+| Peptides / Biopolymers (HELM, 1-letter, 3-letter) | ✅ | ✅ |
+| Journal Settings presets (ACS, RSC, Wiley, etc.) | ✅ All 9 BIOVIA XML presets | ✅ BW / Color styles |
+| Structure validation & stereochemistry checks | ✅ PPChemAPI | ✅ RDKit sanitization & stereo |
+| `.sdf` library inspect / split / merge | ✅ | ✅ |
+| PubChem (NIH) & ChEMBL (EMBL-EBI) lookups | ✅ | ✅ |
+| Word (`.docx`) & PowerPoint (`.pptx`) embedding | ✅ **Editable BIOVIA Draw OLE objects** (`MDLDrawOLE.MDLDrawObject.1`) | ✅ Crisp 300-DPI inline images |
+| PDF export | ✅ Microsoft Word / PowerPoint COM | ✅ LibreOffice (`soffice --headless`) |
+| BIOVIA Draw GUI clipboard (`Ctrl+C`/`Ctrl+V`) | ✅ | ❌ (Windows only) |
+
+---
+
 ## Requirements
 
-- **Windows 10/11 (64-bit)**
-- **BIOVIA Draw** installed locally (e.g. BIOVIA Draw 2020–2026, 64-bit GAC assemblies)
-- **Python 3.9+** (no third-party `pip` packages required)
-- **.NET Framework 4.x** (pre-installed on Windows)
-- *(Optional)* **Microsoft Word / PowerPoint** for PDF export & Office OLE verification
+- **Windows (Full Native BIOVIA Draw + Office OLE):**
+  - Windows 10/11 (64-bit), locally installed **BIOVIA Draw** (2020–2026+), Python 3.9+ (zero pip dependencies), .NET Framework 4.x, *(optional)* Microsoft Word/PowerPoint.
+- **Linux & macOS (Cross-Platform RDKit Backend):**
+  - Python 3.9+, `rdkit` (`pip install rdkit` — installed automatically by `./install.sh`), *(optional)* **LibreOffice** (`soffice`) for PDF export.
 
 ---
 
 ## Quick Start
 
+### Windows
 ```powershell
 git clone https://github.com/jakecharisma-prog/biovia-draw-mcp.git
 cd biovia-draw-mcp
 powershell -ExecutionPolicy Bypass -File .\install.ps1
+# Or auto-register in OpenAI Codex CLI too:
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -ConfigureCodex
+```
+
+### Linux & macOS
+```bash
+git clone https://github.com/jakecharisma-prog/biovia-draw-mcp.git
+cd biovia-draw-mcp
+chmod +x install.sh
+./install.sh
+# Or auto-register in OpenAI Codex CLI too:
+./install.sh --configure-codex
 ```
 
 `install.ps1` automatically:

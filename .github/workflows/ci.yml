@@ -10,7 +10,7 @@ jobs:
   unit-tests:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -22,5 +22,49 @@ jobs:
         run: python -m pip install --upgrade pip pytest
       - name: Syntax check
         run: python -m compileall -q src server.py tests
-      - name: Run unit tests (no BIOVIA Draw required)
+      - name: Run cross-platform unit tests
         run: python -m pytest -v -m "not integration"
+
+  rdkit-backend-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install RDKit backend dependencies
+        run: python -m pip install --upgrade pip pytest rdkit
+      - name: Run RDKit backend end-to-end tests on Linux/macOS
+        env:
+          BIOVIA_BACKEND: rdkit
+        run: |
+          python -c "
+          import os, sys, tempfile
+          sys.path.insert(0, 'src')
+          from biovia_draw_mcp import server
+          d = tempfile.mkdtemp()
+          h = server.tool_biovia_health({})
+          assert h['ok'] and h['backend'] == 'rdkit', h
+          s = server.tool_biovia_create_structure({'smiles': 'CC(=O)Oc1ccccc1C(=O)O', 'output_dir': d, 'file_stem': 'asp'})
+          assert s['molecular_formula'] == 'C9H8O4' and os.path.isfile(s['png_path']) and os.path.isfile(s['mol_path']), s
+          r = server.tool_biovia_create_reaction({'reaction_smiles': 'CC(=O)O.OCC>>CC(=O)OCC.O', 'output_dir': d, 'file_stem': 'rxn'})
+          assert r['ok'] and os.path.isfile(r['png_path']), r
+          seq = server.tool_biovia_create_sequence({'helm': 'PEPTIDE1{A.G.C.K}\$\$\$\$', 'output_dir': d})
+          assert seq['ok'] and os.path.isfile(seq['png_path']), seq
+          rep = server.tool_biovia_create_drug_report({
+              'output_docx_path': os.path.join(d, 'rep.docx'),
+              'export_pdf': False,
+              'compounds': [{'number': 1, 'name': 'Aspirin', 'formula': 'C9H8O4', 'smiles': 'CC(=O)Oc1ccccc1C(=O)O', 'source_url': 'https://pubchem.ncbi.nlm.nih.gov/compound/2244'}]
+          })
+          assert rep['ok'] and rep['docx']['embedding_mode'] == 'image', rep
+          ppt = server.tool_biovia_create_pptx_slides({
+              'output_pptx_path': os.path.join(d, 'deck.pptx'),
+              'export_pdf': False,
+              'slides': [{'title': 'Aspirin', 'smiles': 'CC(=O)Oc1ccccc1C(=O)O', 'bullets': ['NSAID']}]
+          })
+          assert ppt['ok'] and ppt['embedding_mode'] == 'image', ppt
+          print('ALL RDKIT BACKEND TESTS PASSED ON', sys.platform)
+          "

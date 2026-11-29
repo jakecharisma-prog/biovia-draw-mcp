@@ -20,7 +20,7 @@ class TestMcpProtocol(unittest.TestCase):
             "params": {"protocolVersion": "2024-11-05"},
         })
         self.assertEqual(resp["result"]["serverInfo"]["name"], "biovia-draw")
-        self.assertEqual(resp["result"]["serverInfo"]["version"], "2.0.0")
+        self.assertEqual(resp["result"]["serverInfo"]["version"], "2.1.0")
         self.assertIsNone(server.handle_rpc_message({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         self.assertEqual(server.handle_rpc_message({"jsonrpc": "2.0", "id": 2, "method": "ping"})["result"], {})
 

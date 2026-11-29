@@ -48,7 +48,7 @@ def run_live_suite():
         proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}}) + "\n")
         proc.stdin.flush()
         init = json.loads(proc.stdout.readline())
-        assert init["result"]["serverInfo"]["version"] == "2.0.0"
+        assert init["result"]["serverInfo"]["version"] == "2.1.0"
 
         # 1. Health & Presets
         err, health = call_tool("biovia_health")

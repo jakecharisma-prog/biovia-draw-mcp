@@ -142,6 +142,46 @@ def _ole_object_xml(shape_id: str, obj_id: str, img_rid: str, ole_rid: str,
     )
 
 
+def _inline_image_run_xml(shape_id: str, img_rid: str, width_pt: float, height_pt: float,
+                          include_shapetype: bool = False) -> str:
+    """Fallback inline image run for Linux/macOS (RDKit backend without Windows OLE storage)."""
+    shapetype_xml = ""
+    if include_shapetype:
+        shapetype_xml = (
+            '<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" '
+            'o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f">'
+            '<v:stroke joinstyle="miter"/>'
+            '<v:formulas>'
+            '<v:f eqn="if lineDrawn pixelLineWidth 0"/>'
+            '<v:f eqn="sum @0 1 0"/>'
+            '<v:f eqn="sum 0 0 @1"/>'
+            '<v:f eqn="prod @2 1 2"/>'
+            '<v:f eqn="prod @3 21600 pixelWidth"/>'
+            '<v:f eqn="prod @3 21600 pixelHeight"/>'
+            '<v:f eqn="sum @0 0 1"/>'
+            '<v:f eqn="prod @6 1 2"/>'
+            '<v:f eqn="prod @7 21600 pixelWidth"/>'
+            '<v:f eqn="sum @8 21600 0"/>'
+            '<v:f eqn="prod @7 21600 pixelHeight"/>'
+            '<v:f eqn="sum @10 21600 0"/>'
+            '</v:formulas>'
+            '<v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/>'
+            '<o:lock v:ext="edit" aspectratio="t"/>'
+            '</v:shapetype>'
+        )
+    return (
+        "<w:r>"
+        "<w:pict>"
+        f"{shapetype_xml}"
+        f'<v:shape id="{shape_id}" type="#_x0000_t75" '
+        f'style="width:{width_pt:.2f}pt;height:{height_pt:.2f}pt">'
+        f'<v:imagedata r:id="{img_rid}" o:title=""/>'
+        "</v:shape>"
+        "</w:pict>"
+        "</w:r>"
+    )
+
+
 def fit_dimensions_pt(width_px: int, height_px: int, max_w_pt: float = 99.0, max_h_pt: float = 112.0):
     w_pt = max(20.0, width_px * 0.75)
     h_pt = max(20.0, height_px * 0.75)
@@ -369,18 +409,10 @@ def build_drug_report_docx(
 
         img_rid = f"rId{rel_counter}"
         rel_counter += 1
-        ole_rid = f"rId{rel_counter}"
-        rel_counter += 1
-
         img_name = f"image{idx}.png"
-        ole_name = f"oleObject{idx}.bin"
         with open(asset["png_path"], "rb") as f:
             media_files[f"word/media/{img_name}"] = f.read()
-        with open(asset["ole_bin_path"], "rb") as f:
-            ole_files[f"word/embeddings/{ole_name}"] = f.read()
-
         rels.append(f'<Relationship Id="{img_rid}" Type="{REL_TYPE_IMAGE}" Target="media/{img_name}"/>')
-        rels.append(f'<Relationship Id="{ole_rid}" Type="{REL_TYPE_OLE}" Target="embeddings/{ole_name}"/>')
 
         w_pt, h_pt = fit_dimensions_pt(
             int(asset.get("width_px", 200)),
@@ -388,16 +420,33 @@ def build_drug_report_docx(
             max_w_pt=99.0,
             max_h_pt=112.0,
         )
-        ole_run = _ole_object_xml(
-            shape_id=f"_x0000_i{1024 + idx}",
-            obj_id=f"_{1700000000 + idx}",
-            img_rid=img_rid,
-            ole_rid=ole_rid,
-            width_pt=w_pt,
-            height_pt=h_pt,
-            include_shapetype=(idx == 1),
-            prog_id=asset.get("prog_id", "MDLDrawOLE.MDLDrawObject.1"),
-        )
+
+        ole_bin = asset.get("ole_bin_path")
+        if ole_bin and os.path.isfile(ole_bin):
+            ole_rid = f"rId{rel_counter}"
+            rel_counter += 1
+            ole_name = f"oleObject{idx}.bin"
+            with open(ole_bin, "rb") as f:
+                ole_files[f"word/embeddings/{ole_name}"] = f.read()
+            rels.append(f'<Relationship Id="{ole_rid}" Type="{REL_TYPE_OLE}" Target="embeddings/{ole_name}"/>')
+            ole_run = _ole_object_xml(
+                shape_id=f"_x0000_i{1024 + idx}",
+                obj_id=f"_{1700000000 + idx}",
+                img_rid=img_rid,
+                ole_rid=ole_rid,
+                width_pt=w_pt,
+                height_pt=h_pt,
+                include_shapetype=(idx == 1),
+                prog_id=asset.get("prog_id", "MDLDrawOLE.MDLDrawObject.1"),
+            )
+        else:
+            ole_run = _inline_image_run_xml(
+                shape_id=f"_x0000_i{1024 + idx}",
+                img_rid=img_rid,
+                width_pt=w_pt,
+                height_pt=h_pt,
+                include_shapetype=(idx == 1),
+            )
         c3 = _cell_xml(
             _paragraph_xml(ole_run, line_spacing=1.0, align="center"),
             col_widths[2],
@@ -545,6 +594,7 @@ def build_drug_report_docx(
         "docx_bytes": os.path.getsize(out_abs),
         "compounds_count": len(compounds),
         "embedded_ole_objects": len(ole_files),
+        "embedding_mode": "ole" if ole_files else "image",
     }
 
 
@@ -658,22 +708,13 @@ def insert_ole_into_existing_docx(
 
     for idx, item in enumerate(insertions, start=1):
         img_zip = _next_numbered_name(existing_names, "word/media/biovia_img_", ".png")
-        ole_zip = _next_numbered_name(existing_names, "word/embeddings/biovia_ole_", ".bin")
         with open(item["png_path"], "rb") as f:
             entries[img_zip] = f.read()
-        with open(item["ole_bin_path"], "rb") as f:
-            entries[ole_zip] = f.read()
 
         img_rid = f"rId{next_rid}"
         next_rid += 1
-        ole_rid = f"rId{next_rid}"
-        next_rid += 1
-
         new_rels.append(
             f'  <Relationship Id="{img_rid}" Type="{REL_TYPE_IMAGE}" Target="{img_zip[len("word/"):]}"/>'
-        )
-        new_rels.append(
-            f'  <Relationship Id="{ole_rid}" Type="{REL_TYPE_OLE}" Target="{ole_zip[len("word/"):]}"/>'
         )
 
         w_pt, h_pt = fit_dimensions_pt(
@@ -683,16 +724,36 @@ def insert_ole_into_existing_docx(
             max_h_pt=float(item.get("max_height_pt", 180.0)),
         )
         shape_seq += 1
-        ole_run_xml = _ole_object_xml(
-            shape_id=f"_x0000_i{shape_seq}",
-            obj_id=f"_{1800000000 + shape_seq}",
-            img_rid=img_rid,
-            ole_rid=ole_rid,
-            width_pt=w_pt,
-            height_pt=h_pt,
-            include_shapetype=(not has_shapetype),
-            prog_id=item.get("prog_id", "MDLDrawOLE.MDLDrawObject.1"),
-        )
+
+        ole_bin = item.get("ole_bin_path")
+        ole_zip = None
+        if ole_bin and os.path.isfile(ole_bin):
+            ole_zip = _next_numbered_name(existing_names, "word/embeddings/biovia_ole_", ".bin")
+            with open(ole_bin, "rb") as f:
+                entries[ole_zip] = f.read()
+            ole_rid = f"rId{next_rid}"
+            next_rid += 1
+            new_rels.append(
+                f'  <Relationship Id="{ole_rid}" Type="{REL_TYPE_OLE}" Target="{ole_zip[len("word/"):]}"/>'
+            )
+            ole_run_xml = _ole_object_xml(
+                shape_id=f"_x0000_i{shape_seq}",
+                obj_id=f"_{1800000000 + shape_seq}",
+                img_rid=img_rid,
+                ole_rid=ole_rid,
+                width_pt=w_pt,
+                height_pt=h_pt,
+                include_shapetype=(not has_shapetype),
+                prog_id=item.get("prog_id", "MDLDrawOLE.MDLDrawObject.1"),
+            )
+        else:
+            ole_run_xml = _inline_image_run_xml(
+                shape_id=f"_x0000_i{shape_seq}",
+                img_rid=img_rid,
+                width_pt=w_pt,
+                height_pt=h_pt,
+                include_shapetype=(not has_shapetype),
+            )
         has_shapetype = True
         ole_run_el = _parse_ole_run_element(ole_run_xml)
 

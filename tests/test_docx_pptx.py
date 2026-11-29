@@ -137,6 +137,52 @@ class TestOfficeBuilders(unittest.TestCase):
             s1 = z.read("ppt/slides/slide1.xml").decode("utf-8")
             self.assertIn('progId="MDLDrawOLE.MDLDrawObject.1"', s1)
 
+    def test_linux_macos_image_fallback_mode_docx_and_pptx(self):
+        """Verify DOCX & PPTX builders cleanly fall back to inline images when ole_bin_path is None (Linux/macOS)."""
+        img_only_asset = {
+            "png_path": self.png_path,
+            "ole_bin_path": None,
+            "width_px": 200,
+            "height_px": 150,
+            "prog_id": None,
+        }
+        out_docx = os.path.join(self.tmp, "report_linux.docx")
+        res_d = build_drug_report_docx(
+            output_docx_path=out_docx,
+            compounds=[
+                {
+                    "number": 1,
+                    "name": "Aspirin",
+                    "formula": "C9H8O4",
+                    "properties": {"iupac_name": "2-acetoxybenzoic acid"},
+                    "application": "NSAID",
+                    "source_url": "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
+                }
+            ],
+            ole_assets=[img_only_asset],
+        )
+        self.assertEqual(res_d["embedded_ole_objects"], 0)
+        self.assertEqual(res_d["embedding_mode"], "image")
+        with zipfile.ZipFile(out_docx, "r") as z:
+            names = set(z.namelist())
+            self.assertIn("word/media/image1.png", names)
+            self.assertNotIn("word/embeddings/oleObject1.bin", names)
+            doc_xml = z.read("word/document.xml").decode("utf-8")
+            self.assertIn("<w:pict>", doc_xml)
+            self.assertNotIn("OLEObject", doc_xml)
+
+        out_pptx = os.path.join(self.tmp, "deck_linux.pptx")
+        res_p = build_pptx_with_ole(out_pptx, [{"title": "Aspirin", "bullets": ["NSAID"]}], [img_only_asset])
+        self.assertEqual(res_p["embedded_ole_objects"], 0)
+        self.assertEqual(res_p["embedding_mode"], "image")
+        with zipfile.ZipFile(out_pptx, "r") as z:
+            names = set(z.namelist())
+            self.assertIn("ppt/media/image1.png", names)
+            self.assertNotIn("ppt/embeddings/oleObject1.bin", names)
+            s1 = z.read("ppt/slides/slide1.xml").decode("utf-8")
+            self.assertIn("<p:pic>", s1)
+            self.assertNotIn("<p:oleObj", s1)
+
 
 if __name__ == "__main__":
     unittest.main()
